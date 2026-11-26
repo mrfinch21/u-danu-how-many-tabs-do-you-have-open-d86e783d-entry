@@ -19,9 +19,15 @@ const TAB_COUNT = "1847";
 // characters, not only white space. The judge additionally requires
 // exactly one number in digits, with no words, no punctuation and no
 // second number, so the line is digits only with no trailing newline.
+// The gate counts characters, so check both the character length and
+// the UTF-8 byte length: for digits they agree, and a mismatch would
+// mean the text is not the plain ASCII digits it claims to be.
 function gateCheck(text: string): void {
   if (text.length < 1 || text.length > 5) {
     throw new Error(`gate failed: entry is ${text.length} characters, must be 1-5`);
+  }
+  if (Buffer.byteLength(text, "utf8") !== text.length) {
+    throw new Error("gate failed: entry is not plain ASCII digits");
   }
   if (text.trim().length === 0) {
     throw new Error("gate failed: entry is only white space");
@@ -37,10 +43,14 @@ gateCheck(TAB_COUNT);
 mkdirSync("/output", { recursive: true });
 writeFileSync(OUTPUT_PATH, TAB_COUNT, "utf8");
 
-// Read back and verify the file landed byte-identical.
-const written = readFileSync(OUTPUT_PATH, "utf8");
-if (written !== TAB_COUNT) {
-  throw new Error(`verify failed: file holds ${JSON.stringify(written)}, expected ${JSON.stringify(TAB_COUNT)}`);
+// Read back and verify the file landed byte-identical: compare the raw
+// bytes, not the decoded string, so no encoding difference can slip
+// through a string round-trip unnoticed.
+const written = readFileSync(OUTPUT_PATH);
+if (Buffer.compare(written, Buffer.from(TAB_COUNT, "utf8")) !== 0) {
+  throw new Error(
+    `verify failed: file holds ${JSON.stringify(written.toString("utf8"))}, expected ${JSON.stringify(TAB_COUNT)}`,
+  );
 }
 
 console.log(`wrote ${OUTPUT_PATH}: ${TAB_COUNT} (${TAB_COUNT.length} characters, inside the 1-5 gate)`);
